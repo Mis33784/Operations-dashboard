@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ops Control Tower — Systems MIS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#12161c;
+    --panel:#1b212b;
+    --panel-alt:#212934;
+    --border:#2c3542;
+    --border-soft:#232b36;
+    --text:#edeef0;
+    --text-dim:#8b96a5;
+    --text-faint:#5c6672;
+    --amber:#e8a33d;
+    --amber-dim:#4a3a20;
+    --teal:#4fb6ac;
+    --teal-dim:#1c3733;
+    --red:#e2584b;
+    --red-dim:#3a2321;
+    --blue:#5b8def;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;padding:0;}
+  .dash{
+    background:
+      radial-gradient(circle at 15% 0%, rgba(91,141,239,0.06), transparent 40%),
+      radial-gradient(circle at 85% 10%, rgba(232,163,61,0.05), transparent 45%),
+      var(--bg);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    padding:32px 28px 60px;
+  }
+  .display{font-family:'Space Grotesk',sans-serif;}
+  .mono{font-family:'JetBrains Mono',monospace;}
+ 
+  /* ---------- Header ---------- */
+  .topbar{
+    display:flex;justify-content:space-between;align-items:flex-start;
+    margin-bottom:28px;flex-wrap:wrap;gap:16px;
+    border-bottom:1px solid var(--border-soft);
+    padding-bottom:22px;
+  }
+  .brand{display:flex;align-items:center;gap:12px;}
+  .brand-mark{
+    width:38px;height:38px;border-radius:8px;
+    background:linear-gradient(135deg,var(--amber),#c97f22);
+    display:flex;align-items:center;justify-content:center;
+    font-family:'Space Grotesk',sans-serif;font-weight:700;color:#12161c;font-size:15px;
+    flex-shrink:0;
+  }
+  .brand h1{font-size:19px;margin:0;font-weight:600;letter-spacing:0.2px;}
+  .brand .sub{color:var(--text-dim);font-size:12.5px;margin-top:2px;}
+  .clock{
+    text-align:right;font-family:'JetBrains Mono',monospace;color:var(--text-dim);font-size:12px;
+  }
+  .clock .time{color:var(--amber);font-size:15px;font-weight:600;}
+ 
+  /* ---------- Stat strip ---------- */
+  .stats{
+    display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:34px;
+  }
+  .stat{
+    background:var(--panel);border:1px solid var(--border-soft);border-radius:var(--radius);
+    padding:16px 18px;position:relative;overflow:hidden;
+  }
+  .stat::before{
+    content:'';position:absolute;top:0;left:0;width:3px;height:100%;background:var(--stat-color,var(--amber));
+  }
+  .stat .num{font-family:'Space Grotesk',sans-serif;font-size:26px;font-weight:700;line-height:1;}
+  .stat .lbl{color:var(--text-dim);font-size:11.5px;margin-top:8px;text-transform:uppercase;letter-spacing:0.5px;}
+ 
+  /* ---------- Section heading ---------- */
+  .sec-head{display:flex;align-items:baseline;gap:10px;margin-bottom:16px;}
+  .sec-head h2{font-size:15px;margin:0;font-weight:600;letter-spacing:0.3px;}
+  .sec-head .tag{
+    font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--text-faint);
+    border:1px solid var(--border);padding:2px 7px;border-radius:20px;
+  }
+ 
+  /* ---------- Pipeline diagram ---------- */
+  .pipeline-wrap{
+    background:var(--panel);border:1px solid var(--border-soft);border-radius:14px;
+    padding:26px 24px 22px;margin-bottom:38px;
+  }
+  .pipeline-row{
+    display:flex;align-items:center;gap:0;overflow-x:auto;padding-bottom:6px;
+  }
+  .p-node{
+    background:var(--panel-alt);border:1px solid var(--border);border-radius:10px;
+    padding:14px 16px;min-width:150px;flex-shrink:0;position:relative;
+    transition:border-color .2s, transform .2s;cursor:pointer;
+  }
+  .p-node:hover{border-color:var(--amber);transform:translateY(-2px);}
+  .p-node .p-code{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--amber);letter-spacing:0.5px;}
+  .p-node .p-name{font-size:13px;font-weight:600;margin-top:5px;}
+  .p-node .p-owner{font-size:11px;color:var(--text-dim);margin-top:6px;}
+  .p-arrow{
+    flex-shrink:0;width:38px;height:2px;background:linear-gradient(90deg,var(--border),var(--amber));
+    position:relative;margin:0 2px;
+  }
+  .p-arrow::after{
+    content:'';position:absolute;right:0;top:50%;transform:translateY(-50%);
+    width:0;height:0;border-top:4px solid transparent;border-bottom:4px solid transparent;
+    border-left:6px solid var(--amber);
+  }
+  .p-arrow .dot{
+    position:absolute;top:50%;left:0;width:5px;height:5px;border-radius:50%;background:var(--amber);
+    transform:translateY(-50%);animation:flow 2.6s linear infinite;
+  }
+  @keyframes flow{0%{left:0;opacity:0;}10%{opacity:1;}90%{opacity:1;}100%{left:100%;opacity:0;}}
+ 
+  .support-row{display:flex;gap:14px;margin-top:22px;flex-wrap:wrap;}
+  .s-node{
+    flex:1;min-width:200px;background:var(--panel-alt);border:1px dashed var(--border);
+    border-radius:10px;padding:13px 15px;display:flex;align-items:center;gap:10px;
+  }
+  .s-node .s-icon{
+    width:30px;height:30px;border-radius:7px;background:var(--teal-dim);color:var(--teal);
+    display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;
+  }
+  .s-node.alert .s-icon{background:var(--red-dim);color:var(--red);}
+  .s-node .s-title{font-size:12.5px;font-weight:600;}
+  .s-node .s-desc{font-size:11px;color:var(--text-dim);margin-top:2px;}
+  .layer-label{
+    font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text-faint);
+    text-transform:uppercase;letter-spacing:1px;margin:20px 0 8px;
+  }
+ 
+  /* ---------- Controls ---------- */
+  .controls{
+    display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap;align-items:center;
+    justify-content:space-between;
+  }
+  .filters{display:flex;gap:8px;flex-wrap:wrap;}
+  .chip{
+    background:var(--panel);border:1px solid var(--border);color:var(--text-dim);
+    padding:7px 14px;border-radius:20px;font-size:12.5px;cursor:pointer;
+    transition:all .15s;user-select:none;
+  }
+  .chip:hover{border-color:var(--amber);color:var(--text);}
+  .chip.active{background:var(--amber);border-color:var(--amber);color:#14181f;font-weight:600;}
+  .search{
+    background:var(--panel);border:1px solid var(--border);border-radius:20px;
+    padding:8px 16px;display:flex;align-items:center;gap:8px;min-width:220px;
+  }
+  .search input{
+    background:none;border:none;outline:none;color:var(--text);font-size:13px;width:100%;
+    font-family:'Inter',sans-serif;
+  }
+  .search input::placeholder{color:var(--text-faint);}
+ 
+  /* ---------- Card grid ---------- */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:16px;margin-bottom:40px;}
+  .card{
+    background:var(--panel);border:1px solid var(--border-soft);border-radius:var(--radius);
+    padding:18px 20px;transition:border-color .15s, transform .15s;
+  }
+  .card:hover{border-color:var(--border);transform:translateY(-2px);}
+  .card-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;}
+  .card-code{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--amber);}
+  .type-pill{
+    font-size:10px;padding:3px 9px;border-radius:20px;border:1px solid var(--border);
+    color:var(--text-dim);white-space:nowrap;
+  }
+  .card h3{font-size:15.5px;margin:0 0 8px;font-weight:600;}
+  .card p{font-size:12.5px;color:var(--text-dim);line-height:1.55;margin:0 0 14px;
+    display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
+  .card-meta{display:flex;gap:14px;margin-bottom:14px;flex-wrap:wrap;}
+  .meta-item{font-size:11px;color:var(--text-faint);}
+  .meta-item b{color:var(--text-dim);font-weight:500;}
+  .card-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;}
+  .owner-badge{display:flex;align-items:center;gap:7px;}
+  .avatar{
+    width:24px;height:24px;border-radius:50%;background:var(--panel-alt);border:1px solid var(--border);
+    display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;color:var(--teal);
+    flex-shrink:0;
+  }
+  .owner-badge span{font-size:11.5px;color:var(--text-dim);}
+  .open-btn{
+    background:var(--amber);color:#14181f;text-decoration:none;font-size:11.5px;font-weight:600;
+    padding:7px 13px;border-radius:7px;white-space:nowrap;transition:opacity .15s;
+  }
+  .open-btn:hover{opacity:0.85;}
+  .open-btn.disabled{background:var(--panel-alt);color:var(--text-faint);pointer-events:none;}
+  .gap-flags{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;}
+  .flag{
+    font-size:9.5px;background:var(--red-dim);color:var(--red);padding:2px 7px;border-radius:5px;
+    font-family:'JetBrains Mono',monospace;
+  }
+ 
+  /* ---------- Health panel ---------- */
+  .health{
+    background:var(--panel);border:1px solid var(--border-soft);border-radius:14px;padding:22px 24px;
+  }
+  .health-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:16px;}
+  .h-item{}
+  .h-bar-track{height:6px;background:var(--panel-alt);border-radius:4px;overflow:hidden;margin:8px 0 6px;}
+  .h-bar-fill{height:100%;border-radius:4px;background:var(--red);}
+  .h-item .h-title{font-size:12px;font-weight:600;}
+  .h-item .h-val{font-size:11px;color:var(--text-dim);}
+  .owners-split{display:flex;gap:16px;margin-top:16px;}
+  .owner-row{flex:1;background:var(--panel-alt);border-radius:8px;padding:12px 14px;}
+  .owner-row .name{font-size:13px;font-weight:600;}
+  .owner-row .count{font-size:20px;font-family:'Space Grotesk',sans-serif;font-weight:700;color:var(--amber);margin-top:4px;}
+  .owner-row .list{font-size:10.5px;color:var(--text-faint);margin-top:6px;font-family:'JetBrains Mono',monospace;}
+ 
+  footer{margin-top:36px;text-align:center;color:var(--text-faint);font-size:11px;}
+ 
+  @media(max-width:900px){
+    .stats{grid-template-columns:repeat(2,1fr);}
+    .health-grid{grid-template-columns:repeat(2,1fr);}
+  }
+</style>
+</head>
+<body>
+<div class="dash">
+ 
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark display">CT</div>
+      <div>
+        <h1 class="display">Operations Control Tower</h1>
+        <div class="sub">Live index of every business system · 8 systems tracked</div>
+      </div>
+    </div>
+    <div class="clock">
+      <div>SYSTEM MASTER SHEET</div>
+      <div class="time" id="clockTime">--:--:--</div>
+    </div>
+  </div>
+ 
+  <div class="stats" id="statsRow"></div>
+ 
+  <div class="sec-head">
+    <h2>How your business actually flows</h2>
+    <span class="tag">core pipeline + support layers</span>
+  </div>
+  <div class="pipeline-wrap">
+    <div class="pipeline-row" id="pipelineRow"></div>
+    <div class="layer-label">Governance &amp; coordination layer</div>
+    <div class="support-row" id="govRow"></div>
+    <div class="layer-label">Safety net</div>
+    <div class="support-row" id="helpRow"></div>
+  </div>
+ 
+  <div class="sec-head">
+    <h2>All systems</h2>
+    <span class="tag" id="visibleCount">8 shown</span>
+  </div>
+  <div class="controls">
+    <div class="filters" id="filterChips"></div>
+    <div class="search">
+      <span style="color:var(--text-faint);font-size:13px;">⌕</span>
+      <input type="text" id="searchBox" placeholder="Search by name, code, or owner…">
+    </div>
+  </div>
+  <div class="grid" id="cardGrid"></div>
+ 
+  <div class="sec-head">
+    <h2>Documentation health</h2>
+    <span class="tag">gaps found in the master sheet itself</span>
+  </div>
+  <div class="health">
+    <p style="color:var(--text-dim);font-size:12.5px;margin:0;max-width:640px;">
+      Every system was rolled out on the same date — a company-wide launch — but the sheet shows real gaps
+      in how thoroughly each system is documented. Closing these makes onboarding and troubleshooting faster.
+    </p>
+    <div class="health-grid" id="healthGrid"></div>
+    <div class="owners-split" id="ownerSplit"></div>
+  </div>
+ 
+  <footer>Built from your System Master List sheet · descriptions, owners and links are pulled directly from the source data · no figures here are estimated</footer>
+</div>
+ 
+<script>
+const systems = [
+  {code:"FMS-01", name:"Order to Delivery", type:"FMS", url:"https://datastudio.google.com/reporting/d099cfcd-35b6-4c6c-875a-6fda1bb7014e/page/AOiwF", desc:"Tracks the purchase process from receiving an order through dispatching it to the customer, across several defined steps.", rollout:"05/05/2026", version:"V-2", owner:"Harish Kumar", training:false, helpTicket:false, form:false},
+  {code:"FMS-02", name:"Purchase FMS", type:"FMS", url:"https://datastudio.google.com/reporting/4a5f7af0-9b05-41f6-a8f1-e3b0a6d79740/page/rr5wF/edit", desc:"Tracks the purchase process from indent generation to receiving material — PO generation, follow-up, quality check, stock update.", rollout:"05/05/2026", version:"V-2", owner:"Neelam", training:false, helpTicket:false, form:false},
+  {code:"FMS-03", name:"Bill Transfer FMS", type:"FMS", url:"https://datastudio.google.com/reporting/dd54dbfa-6ca7-46a4-9fac-4be3a2a7a52b/page/sSnzF/edit", desc:"Tracks invoices/bills through PO generation, store approval, quality approval, plant head approval, inward at both plants, and final Tally entry.", rollout:"05/05/2026", version:"V-1", owner:"Harish Kumar", training:false, helpTicket:false, form:false},
+  {code:"ACC-01", name:"Account Checklist", type:"Checklist", url:"https://datastudio.google.com/reporting/157f219f-059b-497d-9564-9b9760b26a62/page/fo5uF/edit", desc:"Master account checklist tracking recurring departmental tasks (daily, monthly, quarterly, yearly) with owners and planned-vs-actual completion.", rollout:"05/05/2026", version:"V-2", owner:"Neelam", training:false, helpTicket:false, form:false},
+  {code:"COM-01", name:"Common Checklist", type:"Checklist", url:"https://datastudio.google.com/reporting/b9ef38f5-e17c-4b36-b164-6b1d82262103/page/SAMvF", desc:"Master common checklist tracking recurring departmental tasks across the business with owners and planned-vs-actual completion.", rollout:"05/05/2026", version:"V-2", owner:"Harish Kumar", training:false, helpTicket:false, form:false},
+  {code:"DLG-01", name:"Delegation Sheet", type:"Delegation Sheet", url:"https://script.google.com/a/macros/dropco.com/s/AKfycbxlrvruB35a_L9ktASX7hNJc-lJSZKnWrUCoLOH_RHYrtUN6VEc5RthBAdPtBxJ6jxo/exec", desc:"Task delegation and management sheet, integrated with an external dashboard — new tasks assigned there populate directly into this sheet.", rollout:"05/05/2026", version:"V-1", owner:"Neelam", training:false, helpTicket:false, form:false},
+  {code:"IMS-01", name:"IMS", type:"IMS Sheet", url:"https://docs.google.com/spreadsheets/d/1ZJbcbWVV6_N8-RFQa9LNl8C_aVqLZLsroft90f5fvx8/edit?gid=0#gid=0", desc:"Automated inventory management: real-time closing stock (opening + inward − outward) and auto-indent generation when stock falls below the safety threshold.", rollout:"05/05/2026", version:"V-1", owner:"Harish Kumar", training:false, helpTicket:false, form:false},
+  {code:"HLP-01", name:"Help Ticket", type:"Help Ticket", url:"https://forms.gle/Y72PKhmVAsnVRfRUA", desc:"Raise tickets for any problem with any of the above systems — issues get resolved and logged as done on the FMS sheet.", rollout:"05/05/2026", version:"V-1", owner:"Neelam", training:false, helpTicket:true, form:false},
+];
+ 
+const typeMeta = {
+  "FMS": {color:"var(--amber)"},
+  "Checklist": {color:"var(--teal)"},
+  "IMS Sheet": {color:"var(--blue)"},
+  "Delegation Sheet": {color:"var(--blue)"},
+  "Help Ticket": {color:"var(--red)"}
+};
+ 
+// ---- Clock ----
+function tick(){
+  document.getElementById('clockTime').textContent = new Date().toLocaleString('en-IN', {hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+}
+tick(); setInterval(tick,1000);
+ 
+// ---- Stats ----
+const byType = {};
+systems.forEach(s=>byType[s.type]=(byType[s.type]||0)+1);
+const stats = [
+  {num:systems.length, lbl:"Systems live", color:"var(--amber)"},
+  {num:Object.keys(byType).length, lbl:"System types", color:"var(--teal)"},
+  {num:systems.filter(s=>s.version==="V-2").length, lbl:"On latest version (V-2)", color:"var(--blue)"},
+  {num:new Set(systems.map(s=>s.owner)).size, lbl:"System owners", color:"var(--amber)"},
+  {num:systems.filter(s=>!s.training).length, lbl:"Missing training videos", color:"var(--red)"},
+];
+document.getElementById('statsRow').innerHTML = stats.map(s=>`
+  <div class="stat" style="--stat-color:${s.color}">
+    <div class="num display">${s.num}</div>
+    <div class="lbl">${s.lbl}</div>
+  </div>`).join('');
+ 
+// ---- Pipeline ----
+const pipelineOrder = ["FMS-02","FMS-03","IMS-01","FMS-01"];
+const pipelineLabels = {"FMS-02":"Purchase","FMS-03":"Bill Transfer","IMS-01":"Inventory (IMS)","FMS-01":"Order → Delivery"};
+let pipeHtml = "";
+pipelineOrder.forEach((code,i)=>{
+  const s = systems.find(x=>x.code===code);
+  pipeHtml += `<div class="p-node" onclick="window.open('${s.url}','_blank')">
+      <div class="p-code mono">${s.code}</div>
+      <div class="p-name">${pipelineLabels[code]}</div>
+      <div class="p-owner">${s.owner}</div>
+    </div>`;
+  if(i < pipelineOrder.length-1){
+    pipeHtml += `<div class="p-arrow"><div class="dot"></div></div>`;
+  }
+});
+document.getElementById('pipelineRow').innerHTML = pipeHtml;
+ 
+document.getElementById('govRow').innerHTML = ["ACC-01","COM-01","DLG-01"].map(code=>{
+  const s = systems.find(x=>x.code===code);
+  const icon = code==="DLG-01" ? "⇄" : "☑";
+  return `<div class="s-node" onclick="window.open('${s.url}','_blank')" style="cursor:pointer">
+    <div class="s-icon">${icon}</div>
+    <div><div class="s-title">${s.name}</div><div class="s-desc">${s.owner} · ${s.version}</div></div>
+  </div>`;
+}).join('');
+ 
+document.getElementById('helpRow').innerHTML = (()=>{
+  const s = systems.find(x=>x.code==="HLP-01");
+  return `<div class="s-node alert" onclick="window.open('${s.url}','_blank')" style="cursor:pointer;flex:0 0 100%;">
+    <div class="s-icon">!</div>
+    <div><div class="s-title">Help Ticket — wraps around every system above</div><div class="s-desc">Any issue in Purchase, Billing, Inventory, Delivery, Checklists or Delegation gets logged and resolved here · ${s.owner}</div></div>
+  </div>`;
+})();
+ 
+// ---- Filters + cards ----
+const types = ["All", ...Object.keys(byType)];
+let activeType = "All";
+let query = "";
+ 
+function renderChips(){
+  document.getElementById('filterChips').innerHTML = types.map(t=>
+    `<div class="chip ${t===activeType?'active':''}" data-type="${t}">${t}${t!=="All"?` (${byType[t]})`:''}</div>`
+  ).join('');
+  document.querySelectorAll('.chip').forEach(c=>c.addEventListener('click',()=>{
+    activeType = c.dataset.type; renderChips(); renderCards();
+  }));
+}
+ 
+function initials(name){
+  return name.split(' ').map(w=>w[0]).join('').toUpperCase();
+}
+ 
+function renderCards(){
+  const filtered = systems.filter(s=>{
+    const typeOk = activeType==="All" || s.type===activeType;
+    const q = query.toLowerCase();
+    const searchOk = !q || s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q) || s.owner.toLowerCase().includes(q);
+    return typeOk && searchOk;
+  });
+  document.getElementById('visibleCount').textContent = `${filtered.length} shown`;
+  document.getElementById('cardGrid').innerHTML = filtered.map(s=>{
+    const flags = [];
+    if(!s.training) flags.push("no training video");
+    if(!s.helpTicket && s.code!=="HLP-01") flags.push("no direct help link");
+    if(!s.form) flags.push("no form link");
+    return `
+    <div class="card">
+      <div class="card-top">
+        <span class="card-code mono">${s.code}</span>
+        <span class="type-pill" style="color:${typeMeta[s.type].color};border-color:${typeMeta[s.type].color}55">${s.type}</span>
+      </div>
+      <h3>${s.name}</h3>
+      <p>${s.desc}</p>
+      <div class="card-meta">
+        <div class="meta-item"><b>Version</b> ${s.version}</div>
+        <div class="meta-item"><b>Rolled out</b> ${s.rollout}</div>
+      </div>
+      <div class="card-foot">
+        <div class="owner-badge">
+          <div class="avatar">${initials(s.owner)}</div>
+          <span>${s.owner}</span>
+        </div>
+        ${s.url ? `<a class="open-btn" href="${s.url}" target="_blank" rel="noopener">Open system ↗</a>` : `<span class="open-btn disabled">No link on file</span>`}
+      </div>
+      ${flags.length ? `<div class="gap-flags">${flags.map(f=>`<span class="flag">${f}</span>`).join('')}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+ 
+document.getElementById('searchBox').addEventListener('input', e=>{
+  query = e.target.value; renderCards();
+});
+ 
+renderChips();
+renderCards();
+ 
+// ---- Health panel ----
+const totalSys = systems.length;
+const healthMetrics = [
+  {title:"Training videos linked", val: systems.filter(s=>s.training).length, total: totalSys},
+  {title:"Direct help-ticket links", val: systems.filter(s=>s.helpTicket).length, total: totalSys},
+  {title:"Google Form links", val: systems.filter(s=>s.form).length, total: totalSys},
+  {title:"On latest version", val: systems.filter(s=>s.version==="V-2").length, total: totalSys},
+];
+document.getElementById('healthGrid').innerHTML = healthMetrics.map(h=>{
+  const pct = Math.round(h.val/h.total*100);
+  const color = pct >= 70 ? "var(--teal)" : pct >= 30 ? "var(--amber)" : "var(--red)";
+  return `<div class="h-item">
+    <div class="h-title">${h.title}</div>
+    <div class="h-bar-track"><div class="h-bar-fill" style="width:${pct}%;background:${color}"></div></div>
+    <div class="h-val">${h.val} of ${h.total} systems (${pct}%)</div>
+  </div>`;
+}).join('');
+ 
+const owners = {};
+systems.forEach(s=>{ (owners[s.owner] = owners[s.owner]||[]).push(s.code); });
+document.getElementById('ownerSplit').innerHTML = Object.entries(owners).map(([name,codes])=>`
+  <div class="owner-row">
+    <div class="name">${name}</div>
+    <div class="count display">${codes.length} systems</div>
+    <div class="list">${codes.join(' · ')}</div>
+  </div>`).join('');
+</script>
+</body>
+</html>
